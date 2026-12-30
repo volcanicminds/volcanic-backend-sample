@@ -1,6 +1,15 @@
 .git
+.github
 dist
 esm
 test
+coverage
 node_modules
 **/node_modules
+# Secrets come at runtime, never in a layer of the image.
+.env*
+!.env.example
+# The database of the local container, when it is kept in this folder.
+data
+*.log
+.DS_Store

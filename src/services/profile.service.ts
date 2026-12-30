@@ -14,12 +14,10 @@ export interface UserProfile {
 //
 // The application's own facts about a user.
 //
-// In v4 `firstName`, `lastName` and `language` were three columns added to the framework's
-// `User` entity by subclassing it. v5 forbids that (docs/SCHEMA_V5.md §6), and the reason is
-// not tidiness: a framework table redefined by a consumer collides with every future
-// framework migration, and the collision arrives at upgrade time on a deployment that has
-// already gone to production. A table of one's own, keyed by `user.id`, costs a join and
-// survives upgrades.
+// `firstName`, `lastName` and `language` are not columns added to the framework's `user`, which
+// forbids it (docs/SCHEMA_V5.md §6): a framework table redefined by a consumer collides with every
+// future framework migration, at upgrade time, on a deployment already in production. A table of
+// one's own, keyed by `user.id`, costs a join and survives upgrades.
 //
 export async function readProfile(handle: DataHandle, userId: string): Promise<UserProfile | null> {
   const { db } = access(handle, 'readProfile')

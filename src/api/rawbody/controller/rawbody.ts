@@ -1,23 +1,9 @@
 import { FastifyReply, FastifyRequest } from '@volcanicminds/backend'
 
-export async function withoutRawBody(req: FastifyRequest, reply: FastifyReply) {
-  const body = req.data()
+// One answer for both routes: what differs is their configuration, and so what `req.rawBody` holds.
+async function answer(req: FastifyRequest, _reply: FastifyReply) {
   const rawBody = req.rawBody || null
-
-  return reply.status(200).send({
-    body: body,
-    withRawBody: !!rawBody,
-    rawBody: rawBody
-  })
+  return { body: req.bodyData(), withRawBody: !!rawBody, rawBody }
 }
 
-export async function withRawBody(req: FastifyRequest, reply: FastifyReply) {
-  const body = req.data()
-  const rawBody = req.rawBody || null
-
-  return reply.status(200).send({
-    body: body,
-    withRawBody: !!rawBody,
-    rawBody: rawBody
-  })
-}
+export { answer as withRawBody, answer as withoutRawBody }

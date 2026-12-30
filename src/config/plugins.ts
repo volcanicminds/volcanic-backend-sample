@@ -4,31 +4,13 @@
 // Fastify plugins. Every entry here **replaces** the framework's entry of the same name,
 // whole: the loader reads the framework's file first and this one after, keyed by plugin name.
 //
-// So the way to keep a framework default is to not write the block at all. `cors` is not
-// listed on purpose: the default reads the allowlist from `CORS_ORIGINS` and grants
-// credentials only against a real allowlist, which is the right answer for almost every
-// project. v4's default — `origin: '*'` with `credentials: true` — was not a lax setting but
-// a broken one: browsers refuse to honour credentials against a wildcard, so cookie mode
-// never worked cross-origin, and in bearer mode the API was callable from any page
-// (defect D-16). Writing a `cors` block here would replace that default and take the boot
-// check's protection with it.
+// So the way to keep a framework default is to not write the block at all, and three are left out on
+// purpose. `rateLimit` is on, and the login's limits are applied by it alone: switched off, anybody may
+// try passwords as fast as the server answers. `helmet` is on too. `cors` reads its allowlist from
+// `CORS_ORIGINS` and grants credentials only against a real allowlist; a block here would take the boot
+// check's protection with it, and a wildcard with credentials is refused by every browser.
 //
 export default [
-  {
-    name: 'rateLimit',
-    enable: false,
-    options: {}
-  },
-  {
-    name: 'helmet',
-    enable: false,
-    options: {}
-  },
-  {
-    name: 'compress',
-    enable: false,
-    options: {}
-  },
   {
     name: 'multipart',
     enable: true,

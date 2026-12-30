@@ -3,12 +3,11 @@
 //
 // Where the data lives (docs/CONFIGURATION_V5.md §1).
 //
-// v4 had `options.multi_tenant` with an `enabled` flag that could contradict the strategy
-// beside it. v5 has two declared blocks and no flag: `control` says where the platform's own
-// data is, and **declaring `tenants` is what turns tenancy on**. Absent means single tenant,
-// which is what this sample is.
+// Two declared blocks and no flag: `control` says where the platform's own data is, and
+// **declaring `tenants` is what turns tenancy on**. Absent means single tenant, which is what
+// this sample is.
 //
-// This sample runs on Postgres: `docker run -p 5432:5432 postgres:18-alpine` is the setup.
+// This sample runs on Postgres with pgvector, `pgvector/pgvector:pg18` in Docker (README).
 // `engine: 'pglite'` puts Postgres inside the process, for development and tests; with a
 // `tenants` block the framework refuses it in production, because one connection cannot
 // isolate tenants under concurrency.
@@ -18,19 +17,18 @@ export default {
   options: {
     reset_external_id_on_login: false,
 
-    // Registration is closed by default in v5 (`invite`): accounts are made by an administrator.
+    // Registration is closed by default (`invite`): accounts are made by an administrator.
     // Here they are active at once, so a person the console created can sign in with a code sent to
     // the address (`email-otp`, config/authFlows.ts), which only a confirmed address receives.
     allow_admin_create_confirmed_users: true,
     scheduler: false,
 
-    // The admin console reads `GET /admin/manifest` (T-10.22). On by default in this sample
-    // because the sample is also what `volcanic-admin` is tried against; a real project turns it
-    // on only where a console exists, and grants the `manifest` capability to the roles that
-    // operate it and to nobody else, since the manifest lists every route and every role code.
-    // `SAMPLE_MANIFEST=off` spegne la superficie della console, e con essa `GET /admin/manifest` e
-    // `GET /system/manifest`: serve a provare che il backend gira anche senza admin, che è una
-    // combinazione supportata e non un caso di ripiego.
+    // The admin console reads `GET /admin/manifest`. On by default in this sample because the
+    // sample is also what `volcanic-admin` is tried against; a real project turns it on only where
+    // a console exists, and grants the `manifest` capability to the roles that operate it and to
+    // nobody else, since the manifest lists every route and every role code.
+    // `SAMPLE_MANIFEST=off` takes the console's surface away, `GET /admin/manifest` and
+    // `GET /system/manifest`: a backend with no console is a supported shape.
     manifest: { enabled: process.env.SAMPLE_MANIFEST !== 'off' },
 
     control: {

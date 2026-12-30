@@ -1,29 +1,23 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 //
-// Semantic search demo — pgvector via @volcanicminds/tools.
+// Semantic search demo: pgvector through `PgVectorStore` of @volcanicminds/tools.
 //
-// The PgVectorStore from volcanic-tools is engine-agnostic: it just needs a pg-compatible
-// `query` executor. In v4 that executor was `global.connection.query`, a TypeORM DataSource
-// reachable from anywhere. There is no such global in v5 and that is the point: raw SQL runs
-// **inside a container**, and which container is something the request is handed, never
-// something a module reaches for. So the store is built per request from the handle, and
-// `handle.execute` puts the statement in the right schema.
+// The store writes its own SQL and needs only something that runs it. Here that is `raw.query` of the
+// container the request was given, so the table lives beside that container's other tables and two
+// tenants never search each other's documents.
 //
-// Embeddings: in production you generate them with a real provider via
-// `createEmbedder` / `embedText` (set AI_EMBEDDING_PROVIDER + the model + API key,
-// and EMBEDDING_DIM to match the model's output size). To keep this sample
-// runnable OUT OF THE BOX with no API key, we fall back to a tiny deterministic
-// local embedder. DO NOT use the local embedder for real search quality.
+// Embeddings: in production you generate them with a real provider via `embedText` (set
+// AI_EMBEDDING_PROVIDER, the model and its API key, and EMBEDDING_DIM to the size the model answers
+// with). To keep this sample runnable with no API key, without a provider a tiny deterministic local
+// embedder stands in. DO NOT use the local embedder for real search quality.
 //
 import { PgVectorStore, embedText } from '@volcanicminds/tools/ai'
-import { sql } from 'drizzle-orm'
 import type { DataHandle } from '@volcanicminds/backend'
 import { access } from '@volcanicminds/backend/db'
 
 const DIM = Number(process.env.EMBEDDING_DIM || 16)
 const hasProvider = !!(process.env.AI_EMBEDDING_PROVIDER || process.env.AI_PROVIDER)
 
-// Deterministic bag-of-words hashing embedder — no network, fixed dimensions.
+// Deterministic bag-of-words hashing embedder: no network, fixed dimensions.
 // Good enough to demo nearest-neighbour ordering; not for production.
 function localEmbed(text: string): number[] {
   const v = new Array(DIM).fill(0)
@@ -38,68 +32,38 @@ function localEmbed(text: string): number[] {
 }
 
 async function embed(text: string): Promise<number[]> {
-  // When a provider is configured, use real embeddings from volcanic-tools.
-  if (hasProvider) return embedText(text)
-  return localEmbed(text)
+  return hasProvider ? embedText(text) : localEmbed(text)
 }
 
-/**
- * A `(text, params)` executor on top of the handle.
- *
- * `handle.execute` speaks Drizzle's `sql` template, which binds parameters; PgVectorStore
- * speaks `$1`-style positional SQL. Splitting on the placeholders and interleaving the values
- * hands the driver the same parameters it would have received, so nothing is interpolated
- * into the statement — which is the only property that matters here.
- */
-function executorFor(handle: DataHandle) {
-  const { execute } = access(handle, 'semanticSearch')
+// The containers whose extension, table and indexes this process has already seen in place. Only that
+// is remembered: a store kept from one request would go on using a connection the request gave back.
+const prepared = new Map<string, Promise<void>>()
 
-  return async (text: string, params: unknown[] = []) => {
-    const pieces = text.split(/\$\d+/)
-    let query = sql.raw(pieces[0])
-    for (let i = 0; i < params.length && i + 1 < pieces.length; i++) {
-      query = sql`${query}${params[i]}${sql.raw(pieces[i + 1])}`
-    }
-    const result: any = await execute(query)
-    // node-postgres answers with a result object, and PgVectorStore reads `.rows`.
-    return Array.isArray(result) ? { rows: result } : result
+/** The store of this container, for this call alone, on a table that exists. */
+async function storeOf(handle: DataHandle): Promise<PgVectorStore> {
+  const { raw, locator, tenantId } = access(handle, 'semanticSearch')
+  const store = new PgVectorStore({ query: raw.query, table: 'documents', dimensions: DIM, distance: 'cosine' })
+
+  // The tenant beside its locator: one destroyed and made again under the same name has no table yet.
+  const container = JSON.stringify([tenantId ?? null, locator ?? null])
+  let ready = prepared.get(container)
+  if (!ready) {
+    ready = store.init()
+    prepared.set(container, ready)
+    // A database without pgvector today may have it tomorrow: the next call tries again.
+    ready.catch(() => prepared.delete(container))
   }
-}
-
-// One store per container: the table lives inside the container, so two tenants must not
-// share the object that names it.
-const stores = new Map<string, PgVectorStore>()
-
-async function getStore(handle: DataHandle): Promise<PgVectorStore> {
-  const { locator } = access(handle, 'semanticSearch')
-
-  const key = locator || 'public'
-  const existing = stores.get(key)
-  if (existing) return existing
-
-  const store = new PgVectorStore({
-    query: executorFor(handle),
-    table: 'documents',
-    dimensions: hasProvider ? Number(process.env.EMBEDDING_DIM || DIM) : DIM,
-    distance: 'cosine'
-  })
-  await store.init() // CREATE EXTENSION vector + CREATE TABLE (idempotent)
-  stores.set(key, store)
+  await ready
   return store
 }
 
-export async function indexDocument(
-  handle: DataHandle,
-  id: string,
-  content: string,
-  metadata?: Record<string, unknown>
-) {
-  const store = await getStore(handle)
+export async function indexDocument(handle: DataHandle, id: string, content: string, metadata?: Record<string, unknown>) {
+  const store = await storeOf(handle)
   await store.upsert(id, content, await embed(content), metadata)
   return { id, indexed: true }
 }
 
 export async function searchDocuments(handle: DataHandle, query: string, k = 5) {
-  const store = await getStore(handle)
+  const store = await storeOf(handle)
   return store.search(await embed(query), k)
 }

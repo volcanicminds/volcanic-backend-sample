@@ -12,18 +12,15 @@ import type { UserContext } from '../../types/index.js'
  * Usage (thin controller):
  *   await partnerService.on(req.tenant ?? req.control).findAll(userContext(req), req.data())
  *
- * What changed from v4, and why it is not a rename. The service used to be bound to an
- * `EntityManager` taken from `req.db`, and a service used without one fell back to the global
- * connection — which meant reading whichever container the pool happened to hold (defects
- * D-01, D-06). Here the handle is the only way in, the table objects are built for the
- * container that handle addresses, and a call with no handle throws instead of guessing.
+ * The handle is the only way in: the table objects are built for the container it addresses, and a
+ * call with no handle throws instead of guessing, because a guess reads another container's rows.
  */
 export abstract class BaseService<K extends keyof AppTables> {
   protected handle?: DataHandle
 
   /**
-   * Fields that must never be returned and — new in v5 — never filtered on either: a filter
-   * on a hash is an oracle, so the query layer answers 400 rather than running it.
+   * Fields that must never be returned, nor filtered on: a filter on a hash is an oracle, so the
+   * query layer answers 400 rather than running it.
    */
   protected sensitiveFields: string[] = []
 
@@ -108,8 +105,7 @@ export abstract class BaseService<K extends keyof AppTables> {
    * data an audit trail refers to.
    */
   async remove(ctx: UserContext, id: string) {
-    const updated = await this.update(ctx, id, { deletedAt: new Date() } as Record<string, unknown>)
-    return { affected: updated ? 1 : 0 }
+    return { affected: await this.removeMany(ctx, [id]) }
   }
 
   async removeMany(ctx: UserContext, ids: string[]) {
@@ -126,11 +122,13 @@ export abstract class BaseService<K extends keyof AppTables> {
    *
    * Built from the table rather than from a denylist: a column added tomorrow is writable
    * only if it is in the table, and a key the caller invented is dropped instead of reaching
-   * the database as an error nobody can read. The identity and the stamps are the table's.
+   * the database as an error nobody can read. The identity and the stamps are the table's, and
+   * `deletedAt` belongs to `remove`: a caller who wrote it would delete, or bring back, a row
+   * through a route that only updates.
    */
   protected writable(data: Record<string, unknown>): Record<string, unknown> {
     const table = this.bound.table as unknown as Record<string, unknown>
-    const reserved = new Set(['id', 'createdAt', 'updatedAt'])
+    const reserved = new Set(['id', 'createdAt', 'updatedAt', 'deletedAt'])
     const out: Record<string, unknown> = {}
     for (const key of Object.keys(data)) {
       if (reserved.has(key)) continue

@@ -60,12 +60,11 @@ export function appTables(schemaName: string) {
   //
   // Everything the application wants to know about a user, in the application's own table.
   //
-  // In v4 this was three extra columns bolted onto the framework's `User` entity. v5 forbids
-  // that (docs/SCHEMA_V5.md §6): a framework table redefined by a consumer breaks every
-  // future framework migration, and the break arrives at upgrade time, on someone else's
-  // deployment. The relation is one-to-one on `user.id`, and no foreign key is declared —
-  // the framework owns `user`, and a constraint pointing into a table this project does not
-  // migrate would make the two sets of migrations depend on each other's order.
+  // The framework's `user` takes no columns of a consumer (docs/SCHEMA_V5.md §6): a framework
+  // table redefined by one breaks every future framework migration, and the break arrives at
+  // upgrade time, on someone else's deployment. The relation is one-to-one on `user.id`, and no
+  // foreign key is declared: the framework owns `user`, and a constraint pointing into a table
+  // this project does not migrate would make the two sets of migrations depend on each other's order.
   //
   const userProfile = table(
     'user_profile',

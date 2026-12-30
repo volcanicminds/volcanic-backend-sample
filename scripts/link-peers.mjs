@@ -2,7 +2,7 @@
 // One copy of each peer dependency, when the framework is a local checkout.
 //
 // Installed from npm, `@volcanicminds/backend` arrives without a `node_modules` of its own and
-// its peer dependencies — drizzle-orm, pg, bcrypt — resolve to this project's copies. That is
+// its peer dependencies (drizzle-orm, pg, bcrypt) resolve to this project's copies. That is
 // the contract a peer dependency expresses: one instance, shared.
 //
 // A linked checkout (`file:../volcanic-backend`) is a symlink, and that checkout has its own
@@ -23,8 +23,8 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const backend = join(root, 'node_modules', '@volcanicminds', 'backend')
 
 // Shared instance required: a table object, a SQL fragment or a pool created by one copy is
-// not recognised by the other.
-const SHARED = ['drizzle-orm', 'pg', 'bcrypt']
+// not recognised by the other. PGlite for the tests, which give it the extension of the search.
+const SHARED = ['drizzle-orm', 'pg', 'bcrypt', '@electric-sql/pglite']
 
 if (!existsSync(backend) || !lstatSync(backend).isSymbolicLink()) {
   process.exit(0)

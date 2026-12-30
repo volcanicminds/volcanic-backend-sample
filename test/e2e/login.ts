@@ -1,5 +1,6 @@
 import { createHmac } from 'node:crypto'
 import { expect } from 'expect'
+import { ADMIN } from '../setup.js'
 import { flow, login, logout, get, post, useToken } from '../common/api.js'
 import { devOutbox } from '../../src/services/auth.js'
 
@@ -93,10 +94,10 @@ export default () => {
     })
 
     it('does not let an administrator in with a mailbox alone', async () => {
-      const started = await flow('start', { method: 'email-otp', email: process.env.ADMIN_EMAIL || 'admin@user.com' })
+      const started = await flow('start', { method: 'email-otp', email: ADMIN.email })
       expect(started.status).toBe(202)
       await delivered()
-      const sent = lastCodeFor(process.env.ADMIN_EMAIL || 'admin@user.com')
+      const sent = lastCodeFor(ADMIN.email)
       const refused = await flow('step', { flow: started.data.flow, method: 'email-otp', code: sent!.code })
       expect([refused.status, refused.data.code]).toEqual([403, 'FLOW_METHOD_NOT_ALLOWED'])
     })
@@ -106,7 +107,7 @@ export default () => {
       const setup = await post('/auth/mfa/setup', {})
       expect(setup.secret).toEqual(expect.any(String))
       // The code of the previous step: the enrolment spends it, and the login below uses a later one.
-      expect(await post('/auth/mfa/enable', { secret: setup.secret, token: totp(setup.secret, -1) })).toEqual({ ok: true })
+      expect(await post('/auth/mfa/enable', { token: totp(setup.secret, -1) })).toEqual({ ok: true })
       await logout()
 
       const started = await flow('start', { method: 'password', ...bruno })

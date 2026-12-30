@@ -2,12 +2,10 @@ import { expect } from 'expect'
 import { login, logout, get, get_with_headers, post, put, del } from '../common/api.js'
 
 //
-// The sample, over HTTP, the way a client uses it (T-10.25).
+// The sample, over HTTP, the way a client uses it.
 //
-// Each case is one of the things phase 10 found broken without an error: the project's own
-// tables never created (T-10.19), the admin manifest unreachable on a single-tenant deployment
-// (T-10.22), and the profile service documented and never wired (T-10.23). A green run of the
-// old suite said none of it, because the old suite asserted that an array literal had a length.
+// Each case is something that can break without an error: the project's own tables not created, the
+// admin manifest unreachable on a single-tenant deployment, a service no route calls.
 //
 export default () => {
   describe('the sample over HTTP', () => {

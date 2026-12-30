@@ -9,7 +9,8 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:18-alpine
+        # pgvector's: the semantic search needs the extension.
+        image: pgvector/pgvector:pg18
         env:
           POSTGRES_USER: volcanic
           POSTGRES_PASSWORD: volcanic
@@ -18,14 +19,9 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U volcanic" --health-interval 5s
           --health-timeout 5s --health-retries 10
-    # No `.env` in CI: the backend reads these from the environment. Test values only.
+    # The server the suites run on. The rest of their environment is in `test/setup.ts`.
     env:
       DATABASE_URL: postgres://volcanic:volcanic@127.0.0.1:5432/volcanic
-      JWT_SECRET: ci-test-secret-please-change-32-chars
-      MFA_DB_SECRET: ci-test-secret-please-change-32xyz
-      ADMIN_EMAIL: admin@user.com
-      ADMIN_PASSWORD: Admin-pw-123456
-      LOG_LEVEL: silent
     steps:
       # `@volcanicminds/backend` and `@volcanicminds/tools` are `file:../` dependencies: both are
       # checked out next to this repository and built, since their exports point at `dist/`.
@@ -51,9 +47,9 @@ jobs:
         working-directory: volcanic-backend-sample
       - run: npm run check-all
         working-directory: volcanic-backend-sample
-      # The whole sample against a real server: unit, end to end (login, CRUD, MCP) and demo.
+      # The three suites, the first two against the server: one deployment with a single tenant, one with two.
       - run: npm test
         working-directory: volcanic-backend-sample
-      # Semantic search on PGlite with pgvector, offline: no provider is called.
-      - run: npm run test:search
+      # What the images run: the code compiled, with the migrations beside it.
+      - run: npm run build && test -n "$(ls dist/migrations/control/pg/*.sql)"
         working-directory: volcanic-backend-sample

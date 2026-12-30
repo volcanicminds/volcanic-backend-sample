@@ -7,7 +7,9 @@ WORKDIR /usr/src/app
 RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ \
     && rm -rf /var/lib/apt/lists/*
 
+# `scripts` before the install: `postinstall` runs one of them.
 COPY package*.json ./
+COPY scripts ./scripts
 
 # Install ALL dependencies, devDeps included (tsx for hot-reload)
 RUN npm install
@@ -26,5 +28,7 @@ COPY . .
 
 EXPOSE 2230
 
-# `dev` = tsx watch --env-file .env index.ts → mount the source and pass .env at runtime
+ENV HOST=0.0.0.0
+
+# `dev` = tsx watch --env-file .env index.ts: mount the source, with the `.env` in it
 CMD ["npm", "run", "dev"]

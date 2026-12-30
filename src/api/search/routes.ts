@@ -1,9 +1,13 @@
-// Semantic-search demo routes. Showcases pgvector, on the container the request resolved:
-// the vector table lives inside that container like every other table, so two tenants never
-// search each other's documents. See the controller and src/services/semanticSearch.
 //
-// Postgres only — pgvector is a Postgres extension, and the service says so out loud rather
-// than degrading into a slower approximation.
+// Semantic search on pgvector, in the container the request resolved: see the controller and
+// src/services/semanticSearch.ts.
+//
+// Every call computes an embedding, which with a provider is a paid request to it, so both routes want
+// somebody signed in, bound what they accept and declare a limit. Whoever may write the partners may
+// write the index; whoever is signed in may search it.
+//
+const MINUTE = 60_000
+
 export default {
   config: {
     title: 'Semantic search (pgvector)',
@@ -16,17 +20,20 @@ export default {
     {
       method: 'POST',
       path: '/index',
+      roles: [roles.custom],
       handler: 'search.index',
       middlewares: [],
+      rateLimit: { max: 30, timeWindow: MINUTE },
       config: {
         title: 'Index a document',
         description: 'Stores a document and its embedding',
         body: {
           type: 'object',
           required: ['id', 'content'],
+          additionalProperties: false,
           properties: {
-            id: { type: 'string' },
-            content: { type: 'string' }
+            id: { type: 'string', minLength: 1, maxLength: 200 },
+            content: { type: 'string', minLength: 1, maxLength: 20_000 }
           }
         }
       }
@@ -34,17 +41,20 @@ export default {
     {
       method: 'POST',
       path: '/query',
+      roles: [],
       handler: 'search.query',
-      middlewares: [],
+      middlewares: ['global.isAuthenticated'],
+      rateLimit: { max: 60, timeWindow: MINUTE },
       config: {
         title: 'Search documents',
         description: 'Returns the nearest documents to the query text',
         body: {
           type: 'object',
           required: ['q'],
+          additionalProperties: false,
           properties: {
-            q: { type: 'string' },
-            k: { type: 'integer', default: 5 }
+            q: { type: 'string', minLength: 1, maxLength: 1000 },
+            k: { type: 'integer', minimum: 1, maximum: 50, default: 5 }
           }
         }
       }

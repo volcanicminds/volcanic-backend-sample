@@ -1,7 +1,7 @@
 import { USER_LANGUAGES } from '../tables/enums.js'
 
-// The caller's own profile (T-10.23). What the framework's `user` no longer carries: names and
-// language live in this project's `user_profile` table, keyed by `user.id`.
+// The caller's own profile. The framework's `user` does not carry these: names and language live in
+// this project's `user_profile` table, keyed by `user.id`.
 export const profileBodySchema = {
   $id: 'profileBodySchema',
   type: 'object',

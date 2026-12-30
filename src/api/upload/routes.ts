@@ -1,3 +1,7 @@
+//
+// One file in a multipart form, read in memory within the limits of src/config/plugins.ts. A file is
+// memory and bandwidth, so only who holds the role sends one.
+//
 export default {
   config: {
     title: 'Upload functions',
@@ -10,7 +14,7 @@ export default {
     {
       method: 'POST',
       path: '/file',
-      roles: [],
+      roles: [roles.custom],
       handler: 'upload.file',
       middlewares: [],
       config: {

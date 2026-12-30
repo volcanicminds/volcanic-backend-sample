@@ -8,7 +8,7 @@ export async function index(req: FastifyRequest, _reply: FastifyReply) {
 }
 
 export async function query(req: FastifyRequest, _reply: FastifyReply) {
-  const { q, k } = req.bodyData() as { q: string; k?: number }
-  const matches = await searchDocuments(container(req), q, k ?? 5)
-  return { query: q, matches }
+  // `k` is always there: the schema of the route gives its default.
+  const { q, k } = req.bodyData() as { q: string; k: number }
+  return { query: q, matches: await searchDocuments(container(req), q, k) }
 }

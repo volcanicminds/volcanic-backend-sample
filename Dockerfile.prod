@@ -3,17 +3,20 @@ FROM node:26-bookworm-slim AS builder
 
 WORKDIR /usr/src/app
 
-# Build fallback for native modules (bcrypt) — on glibc it normally uses prebuilts
+# Build fallback for native modules (bcrypt): on glibc it normally uses prebuilts
 RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ \
     && rm -rf /var/lib/apt/lists/*
 
+# `scripts` before the install: `postinstall` runs one of them.
 COPY package*.json ./
-RUN npm ci --prefer-offline --no-audit
+COPY scripts ./scripts
+RUN npm ci --no-audit
 
+# The build copies `migrations` beside the code too: the runner looks for them in the working directory.
 COPY . .
 RUN npm run build
 
-# Consumer: the data layer (typeorm/pg/bcrypt/...) lives in dependencies, so prune keeps it
+# The data layer (drizzle-orm, pg, bcrypt) lives in dependencies, so prune keeps it
 RUN npm prune --omit=dev
 
 # Stage 2: Production Runner
@@ -23,13 +26,18 @@ LABEL description="Volcanic Backend Sample"
 LABEL maintainer="Developers <developers@volcanicminds.com>"
 
 WORKDIR /usr/src/app
-ENV NODE_ENV=production
+ENV NODE_ENV=production HOST=0.0.0.0
 
 COPY --from=builder /usr/src/app/node_modules ./node_modules
 COPY --from=builder /usr/src/app/dist ./dist
 COPY --from=builder /usr/src/app/package.json ./
 
+# Routes, configuration and migrations are found from the working directory, so it is `dist`.
+WORKDIR /usr/src/app/dist
+USER node
 EXPOSE 2230
 
-# `prod` = cd dist && node index.js (cwd=dist → autodiscovery finds dist/src/api/**)
-CMD ["npm", "run", "prod"]
+# Node itself, not npm: it is the process that gets the stop signal, and it closes what is in progress
+# within SHUTDOWN_TIMEOUT_MS (30 seconds). Stop the container with more time than that:
+# `docker stop -t 35`.
+CMD ["node", "index.js"]

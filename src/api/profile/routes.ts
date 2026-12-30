@@ -1,10 +1,9 @@
 //
-// The caller's own profile (T-10.23): names and language, in this project's `user_profile`.
+// The caller's own profile: names and language, in this project's `user_profile`.
 //
-// The service existed and nothing called it, so the pattern the sample exists to show (the
-// application's facts about a user in a table of its own, not columns bolted onto the
-// framework's `user`) was documented and unreachable. Two routes make it real: read your
-// profile, write your profile. Only your own: the user id comes from the token.
+// The pattern is the application's facts about a user in a table of its own, not columns bolted onto
+// the framework's `user`. Two routes: read your profile, write your profile. Only your own: the user
+// id comes from the token.
 //
 export default {
   config: {

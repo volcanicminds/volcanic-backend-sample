@@ -5,10 +5,8 @@ import { container, userContext } from '../../../utils/context.js'
 //
 // Thin controllers: read the request, hand the container to the service, answer.
 //
-// The change from v4 is `container(req)` where `req.db` used to be. It is not a rename: v4's
-// `req.db` was an EntityManager that a service could do without, falling back to the global
-// connection; here there is no global to fall back to, and a request that lost its container
-// fails loudly instead of reading someone else's data.
+// `container(req)` is the only way to the data: there is no global connection to fall back to, and a
+// request that lost its container fails loudly instead of reading someone else's data.
 //
 export async function count(req: FastifyRequest, _reply: FastifyReply) {
   return partnerService.on(container(req)).count(userContext(req), req.data())
@@ -27,7 +25,7 @@ export async function findOne(req: FastifyRequest, reply: FastifyReply) {
 
 export async function create(req: FastifyRequest, _reply: FastifyReply) {
   // Only the body: a create steered by the query string is a create whose values can be put
-  // in a link (`req.data()` merges the two since v5, so the distinction is now expressible).
+  // in a link (`req.data()` merges the two).
   const { id: _id, ...data } = req.bodyData()
   return partnerService.on(container(req)).create(userContext(req), data)
 }
@@ -47,9 +45,7 @@ export async function remove(req: FastifyRequest, reply: FastifyReply) {
   if (!id) {
     return reply.status(404).send()
   }
-  // A soft delete: the row keeps its place and stops being read. Saying so in the body is
-  // the point — v4 answered with the driver's `DeleteResult` through a schema that described
-  // a partner, so the response serialized to `{}` and told the caller nothing.
+  // A soft delete: the row keeps its place and stops being read, and the body says so.
   const { affected } = await partnerService.on(container(req)).remove(userContext(req), id)
   if (!affected) return reply.status(404).send()
   return { id, deleted: true }

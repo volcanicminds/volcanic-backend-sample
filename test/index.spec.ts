@@ -1,7 +1,6 @@
 import { startUp, tearDown, buildTasks } from './common/bootstrap.js'
 import { createRequire } from 'module'
 
-import demo from './demo/index.js'
 import unit from './unit/index.js'
 import e2e from './e2e/index.js'
 
@@ -22,5 +21,4 @@ describe(`Test: ${pkg.name}@${pkg.version} on node@${process.version}`, () => {
   const tasks = buildTasks()
   if (tasks.e2e) e2e()
   if (tasks.unit) unit()
-  if (tasks.demo) demo()
 })

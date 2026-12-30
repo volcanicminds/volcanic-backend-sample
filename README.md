@@ -13,7 +13,7 @@ the right container, what a controller is handed, how the schema is applied.
 | Schema | `synchronize: true` at boot | committed SQL under `migrations/`, applied by `npm run db:migrate` |
 | The container | `req.db`, with a global connection to fall back on | `req.tenant ?? req.control`, and nothing to fall back on |
 | Extra user fields | three columns bolted onto the framework's `User` entity | a `user_profile` table of this project's own |
-| Bootstrap | `startDatabase(config)` then `start({ userManager })` | `preload()`, `startDataLayer()`, `startServer({ ...layer, mfaManager, challengeDeliveryManager })` — in that order |
+| Bootstrap | `startDatabase(config)` then `start({ userManager })` | `preload()`, `startDataLayer()`, `startServer({ ...layer, mfaManager, challengeDeliveryManager })`, in that order |
 | Login | `POST /auth/login`, then `/auth/mfa/verify` with a temporary token | a flow: `POST /auth/flow/start`, then `/auth/flow/step` while a stage is owed |
 
 The full list of breaks, with the reasoning, is in
@@ -21,25 +21,32 @@ The full list of breaks, with the reasoning, is in
 
 ## Running it
 
-A Postgres 18 in Docker and two commands:
+Node 26, a Postgres 18 with pgvector in Docker, and the framework and the tools checked out and built
+next to this folder, because `package.json` takes them from there:
 
 ```bash
+(cd ../volcanic-backend && npm ci && npm run build)
+(cd ../volcanic-tools && npm ci && npm run build)
+
 docker run -d --name sample-pg \
   -e POSTGRES_USER=sample -e POSTGRES_PASSWORD=sample -e POSTGRES_DB=sample \
-  -p 5432:5432 postgres:18-alpine
+  -p 127.0.0.1:5432:5432 pgvector/pgvector:pg18
 
-npm install
+cp .env.example .env # every variable, with the ones a deployment has to set
+npm ci
 npm run db:migrate   # applies the framework's migrations, then this project's
 npm run dev          # or npm start
 ```
 
-`npm run db:migrate` is a **deploy step**, not a boot step. v4 rebuilt the schema at startup
-from whatever the running code believed; v5 applies committed SQL in order and refuses to boot
-when the control plane is behind.
+`npm run db:migrate` is the **deploy step**: it applies committed SQL in order, and one run waits for
+another. `index.ts` does the same at the start, so that a clean machine gives a working instance.
 
-The first boot seeds the founder from `ADMIN_EMAIL` / `ADMIN_PASSWORD`, and reads those
-variables at no other time. Without an identity and without `ADMIN_EMAIL` the instance refuses
-to start: an instance nobody can log into is not a running instance.
+The first boot seeds the founder from `ADMIN_EMAIL` and `ADMIN_PASSWORD`, and reads those
+variables at no other time; with no password it generates one and prints it once. Without an identity
+and without `ADMIN_EMAIL` the instance refuses to start: an instance nobody can log into is not a
+running instance.
+
+The images are in [`DOCKER.md`](DOCKER.md).
 
 ## Developing against a local framework checkout
 
@@ -47,7 +54,7 @@ Until version 5 of `@volcanicminds/backend` is on the registry, `package.json` t
 checkout next door (`file:../volcanic-backend`) and the lockfile records that link; at
 publication it goes back to a registry range. `npm install` creates the link, then `postinstall`
 runs `scripts/link-peers.mjs`, which collapses the peer dependencies (`drizzle-orm`, `pg`,
-`bcrypt`) onto that checkout's copies. The framework is imported from its `dist/`: after
+`bcrypt`, and the PGlite of the tests) onto that checkout's copies. The framework is imported from its `dist/`: after
 changing it, run `npm run build` there.
 
 The second step exists because a linked checkout is a symlink to a directory that has its own
@@ -77,6 +84,16 @@ The two managers that make this work are the application's, in `src/services/aut
 production there is no delivery, and the framework refuses to boot a flow that lists `email-otp`.
 Users created by an administrator are active at once (`allow_admin_create_confirmed_users`), because
 a code is only ever sent to a confirmed address.
+
+The framework makes the tokens that confirm an address and that choose a forgotten password again, and
+leaves the sending to the project. Here `src/middleware/postAuth.ts` and `postForgotPassword.ts` replace
+its two empty hooks and send them on the same server, by `deliverAccountMail` in `src/services/auth.ts`.
+The answer never waits for the mail: its time, or its failure, would say which addresses have an account.
+`CONSOLE_URL` is the console whose page `/reset-password` the link of a forgotten password opens; without
+it the mail carries the code alone.
+
+A wrong password costs time and attempts because the framework's `rateLimit` plugin is on.
+`src/config/plugins.ts` says why it holds no block for it, nor for `helmet` and `cors`.
 
 ## Where things are
 
@@ -109,7 +126,9 @@ all supported shapes, and all four boot from here.
 
 `POST /search/index` and `POST /search/query`, built on `PgVectorStore` from
 `@volcanicminds/tools`. With no AI provider configured they use a small local fallback embedder
-so the demo runs offline. For real embeddings install `ai` (version 7, with `zod`) and the
+so the demo runs offline. Any signed-in person may search, 60 times a minute and for at most 50
+documents; only the role `custom` writes, 30 times a minute. Each tenant has an index of its own, in its
+own schema, made at its first call. For real embeddings install `ai` (version 7, with `zod`) and the
 provider's SDK, which `@volcanicminds/tools` leaves to its consumer, then set
 `AI_EMBEDDING_PROVIDER`, a model and `EMBEDDING_DIM`. Postgres only: pgvector is a Postgres
 extension, and the service says so rather than degrading into a slower approximation.
@@ -158,12 +177,17 @@ npm run db:generate      # regenerate migrations/control from src/tables/entry/c
 npm run db:generate:tenant
 npm run db:migrate
 
-npm test                 # the suite
-npm run test:search      # the semantic-search service, on embedded PGlite as a test double
+npm test                 # the three suites below
+npm run test:full        # unit, and end to end over HTTP: login, mails, CRUD, refusals, MCP
+npm run test:tenants     # two tenants, and the limit on wrong passwords
+npm run test:search      # the semantic-search service alone
 npm run check-all        # lint + type-check
 ```
 
-`npm test` wants a real Postgres in `DATABASE_URL`. CI (`.github/workflows/ci.yml`) runs all three
-against a Postgres service, with the backend and the tools checked out next to this repository.
+`npm test` needs no server and reads no `.env`: the database is Postgres inside the process, and what the
+suites stand on is in `test/setup.ts`. `DATABASE_URL=... npm test` runs them on a server with pgvector,
+in schemas of their own (`sample_test`, `sample_platform_test` and two tenants) that each run drops and
+makes again. CI (`.github/workflows/ci.yml`) does that, with the backend and the tools checked out next
+to this repository.
 
 More info on [Volcanic Backend - GitHub](https://github.com/volcanicminds/volcanic-backend)

@@ -9,9 +9,7 @@ declare module 'fastify' {
 /**
  * What the application knows about the caller, derived once per request from the token.
  *
- * It is built in a hook and not read from a global: in v4 the equivalent facts were reachable
- * through `global.connection` and friends, which is how a request could end up answering with
- * another container's data (defects D-01, D-03).
+ * It is never read from a global, which could answer a request with another container's data.
  */
 export interface UserContext {
   userId: string | null
@@ -22,9 +20,8 @@ export interface UserContext {
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 declare global {
-  // Injected by @volcanicminds/backend. `connection`, `entity` and `repository` were v4
-  // globals and are gone: a container is now something a request is handed, never something
-  // ambient that code can reach for.
+  // Injected by @volcanicminds/backend. No container among them: it is something a request is
+  // handed, never something ambient that code can reach for.
   var log: any
   var server: any
   var config: any

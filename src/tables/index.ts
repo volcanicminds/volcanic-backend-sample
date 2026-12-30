@@ -8,8 +8,7 @@ import { appTables, type AppTables } from './pg.js'
 // One cache keyed by the locator, because building a table object is cheap but not free and a
 // request does it on every call. The key IS the locator on purpose: under the `schema`
 // tenancy strategy two tenants differ in nothing but that string, and a cache that ignored it
-// would hand tenant B the object that names tenant A's schema — defect D-01 rebuilt inside
-// the consumer's own code. Two lines well spent.
+// would hand tenant B the object that names tenant A's schema.
 //
 const cache = new Map<string, AppTables>()
 

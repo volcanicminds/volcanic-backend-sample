@@ -46,7 +46,7 @@ export default () => {
       partnerId = (await post('/partners', { name: partnerName, email: `${partnerName}@example.test`, type: 'client' })).id
       // Issued as an operator issues one; the bearer is in this answer and nowhere else.
       const expiresAt = new Date(Date.now() + 3600_000).toISOString()
-      integrationToken = (await post('/token', { name: `mcp-${stamp}`, requiredRoles: ['custom'], expiresAt })).token
+      integrationToken = (await post('/token', { name: `mcp-${stamp}`, roles: ['custom'], expiresAt })).token
 
       const aliceSession = await sessionOf(alice)
       aliceToken = aliceSession.token
