@@ -92,8 +92,9 @@ export default () => {
         options.confirmation_token_ttl = ttl
       }
       const second = await mail.to(fulvia.email, /confirm/i, first)
-      expect((await call('POST', '/auth/confirm-email', { code: codeIn(first) })).status).toBe(403)
-      expect((await call('POST', '/auth/confirm-email', { code: codeIn(second!) })).status).toBe(200)
+      expect((await call('POST', '/auth/confirm-email', { code: codeIn(first) })).status).toBe(200)
+      // The first code used confirms the address and ends the others.
+      expect((await call('POST', '/auth/confirm-email', { code: codeIn(second!) })).status).toBe(403)
       expect((await flow('start', { method: 'password', ...fulvia })).status).toBe(200)
     })
 
