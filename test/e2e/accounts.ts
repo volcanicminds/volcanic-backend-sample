@@ -43,6 +43,20 @@ export default () => {
       expect((await flow('start', { method: 'password', email: dora.email, password })).status).toBe(200)
     })
 
+    it('sends the link to the address the account holds, however the request writes it', async () => {
+      const gaia = { email: `gaia-k-${stamp}@example.test`, password: 'Sample-pw-123456!' }
+      await login()
+      await post('/users', gaia)
+      await logout()
+      const before = mail.caught.length
+      // U+212A, the Kelvin sign, whose lowercase is an ASCII k: another mailbox, the same lookup.
+      const disguised = { email: gaia.email.replace('-k-', '-\u212A-'), username: 'anyone' }
+      expect((await call('POST', '/auth/forgot-password', disguised)).status).toBe(400)
+      expect((await call('POST', '/auth/forgot-password', { email: gaia.email.toUpperCase() })).status).toBe(200)
+      expect(await mail.to(gaia.email, /password/)).toBeDefined()
+      expect(mail.caught.slice(before).map(({ to }) => to)).toEqual([gaia.email])
+    })
+
     it('answers the same for an address nobody has, and sends nothing', async () => {
       const known = await call('POST', '/auth/forgot-password', { email: elio.email })
       expect(await mail.to(elio.email, /password/)).toBeDefined()

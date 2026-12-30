@@ -8,9 +8,14 @@ import { container } from '../utils/context.js'
 export async function preSerialization(req: FastifyRequest, _reply: FastifyReply, payload: unknown) {
   if (req.resetToken) {
     const { email, username } = req.bodyData() as { email?: string; username?: string }
-    // Asked by username, the address is the one of the account.
-    const to = email || (username && (await req.server['userManager'].retrieveUserByUsername(container(req), username))?.email)
-    if (to) void deliverAccountMail({ purpose: 'reset', to, token: req.resetToken })
+    const users = req.server['userManager']
+    // The token goes to the address the account holds, never to the one of the request.
+    const account = email
+      ? await users.retrieveUserByEmail(container(req), email)
+      : username
+        ? await users.retrieveUserByUsername(container(req), username)
+        : null
+    if (account?.email) void deliverAccountMail({ purpose: 'reset', to: account.email, token: req.resetToken })
   }
   return payload
 }
