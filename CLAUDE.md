@@ -1,17 +1,17 @@
 # CLAUDE.md — volcanic-backend-sample
 
 > **App consumer di riferimento** dello stack Volcanic Minds (NON una libreria). Pacchetto privato
-> `volcanic-backend-sample` v5.0.0, allineato a `@volcanicminds/backend` **v5** (compito T-8.4
-> di `volcanic-backend/docs/evo/EVO_FRAMEWORK.md`). Il suo lavoro è dimostrare che la guida di migrazione è
-> completa: ogni punto in cui risulta insufficiente si corregge nella guida, non solo qui.
+> `volcanic-backend-sample` v5.0.0, allineato a `@volcanicminds/backend` **v5**. Il suo lavoro è
+> dimostrare che la guida di migrazione è completa: ogni punto in cui risulta insufficiente si
+> corregge nella guida, non solo qui.
 
-## Stack & convenzioni
+## Stack e convenzioni
 
-- **Node >= 26**, **ESM puro** (NodeNext), import con `.js`, TypeScript 5.9, ESLint 9, Prettier.
+- **Node >= 26**, **ESM puro** (NodeNext), import con `.js`, TypeScript 6, ESLint 10, Prettier.
 - A differenza delle librerie, **il sorgente è in `src/`** (le librerie usano `lib/`). Entry `index.ts`, build `tsc` → `dist/`.
-- Dipendenze: `@volcanicminds/backend` da `file:../volcanic-backend` finché la 5 non è sul registro
-  (alla pubblicazione torna a un intervallo del registro), `@volcanicminds/tools ^0.2`, più le peer del
-  data layer: `drizzle-orm`, `pg`, `bcrypt`. Per il server MCP: `@modelcontextprotocol/server` 2 e
+- Dipendenze: `@volcanicminds/backend` e `@volcanicminds/tools` da `file:../` finché la 5 non è sul
+  registro (alla pubblicazione tornano a un intervallo del registro), più le peer del data layer:
+  `drizzle-orm`, `pg`, `bcrypt`. Per il server MCP: `@modelcontextprotocol/server` 2 e
   `zod` 4 (gli schemi dei tool); `@modelcontextprotocol/client` solo nelle devDependencies, per i test.
 - **`npm install`** crea il link al checkout, poi `postinstall` lancia `scripts/link-peers.mjs`, che
   collassa quelle peer sulle copie del checkout del framework. Serve perché il checkout linkato è un
@@ -19,7 +19,6 @@
   della stessa versione e il type-check fallisce su tipi con due percorsi identici. Il framework si
   importa dal suo `dist/`: dopo una modifica, `npm run build` nel backend.
 - **Niente decoratori, niente `reflect-metadata`**: le tabelle sono Drizzle e i tipi si leggono dal codice.
-  Il vincolo v4 su `emitDecoratorMetadata` è caduto con TypeORM.
 
 ## Comandi
 
@@ -29,16 +28,19 @@ npm start            # tsx index.ts
 npm run build        # tsc -> dist/   |  npm run prod (gira da dist/)
 npm run db:generate  # rigenera migrations/control da src/tables/entry/control.pg.ts
 npm run db:migrate   # applica lo schema: passo di deploy, non di avvio
-npm test             # mocha completo (PORT=2231 NODE_ENV=memory)
-npm run test:search  # solo il servizio di ricerca semantica (PGlite come doppio di test)
+npm test             # le tre suite: test:full, test:tenants, test:search
+npm run test:full    # unit ed e2e su HTTP con un solo tenant
+npm run test:tenants # due tenant (SAMPLE_TENANTS=header)
+npm run test:search  # solo il servizio di ricerca semantica
 npm run check-all    # lint + type-check  <-- prima di committare
 ```
 
-Serve un Postgres 18, sempre in Docker: `docker run -d --name sample-pg -e POSTGRES_USER=sample -e POSTGRES_PASSWORD=sample
--e POSTGRES_DB=sample -p 5432:5432 postgres:18-alpine`. PGlite è un motore del framework
-(`control.engine: 'pglite'`, Postgres nel processo per sviluppo e test), rifiutato in produzione con un
-blocco `tenants` perché una sola connessione non isola i tenant sotto concorrenza. Il sample non lo usa
-come motore: lo usa solo `test/semanticSearch.spec.ts`, come doppio di test.
+Per l'avvio serve un Postgres 18 con pgvector, sempre in Docker: il comando è nel `README.md`. I test non
+chiedono un server: senza `DATABASE_URL` girano su PGlite, un motore del framework
+(`control.engine: 'pglite'`, Postgres nel processo per sviluppo e test) rifiutato in produzione con un
+blocco `tenants`, perché una sola connessione non isola i tenant sotto concorrenza. Con `DATABASE_URL`
+`test:full` e `test:tenants` girano su quel server e **cancellano gli schemi che usano**
+(`DISPOSABLE` in `test/setup.ts`); `test:search` resta su PGlite.
 
 ## Struttura reale (`src/`)
 
@@ -51,8 +53,7 @@ come motore: lo usa solo `test/semanticSearch.spec.ts`, come doppio di test.
 - `src/tables/` — le tabelle di questo progetto: `pg.ts` (fabbrica per locator), `enums.ts`,
   `index.ts` (`tablesFor(handle)` con cache **per locator**), `entry/` (moduli statici per drizzle-kit).
   **Convenzione**: `src/tables/` per le tabelle Drizzle, `src/schemas/` per gli schemi JSON di Fastify.
-  Fino a T-10.26 le tabelle stavano in `src/schema/`, una lettera di differenza da `src/schemas/` per due
-  cose diverse; `schemas` non si può rinominare perché è il nome che il loader del framework cerca.
+  `schemas` non si può rinominare perché è il nome che il loader del framework cerca.
 - `migrations/{control,tenant}/pg`: SQL committato; il runner legge `migrations/<set>/pg`
   (`migrationSets()` in `@volcanicminds/backend/db`) e una cartella mancante non è un errore, è un insieme vuoto. Il framework
   porta le migrazioni delle **sue** tabelle e il runner legge la sua cartella prima di questa.
@@ -77,8 +78,7 @@ const { headers, records } = await partnerService.on(container(req)).findAll(use
 ```
 
 - `container(req)` è `req.tenant ?? req.control`, e **non esiste un terzo caso**: una rotta che arriva
-  senza contenitore lancia. In v4 c'era `global.connection` a cui ripiegare, ed è così che una richiesta
-  finiva per leggere lo schema di un altro tenant (D-01, D-06).
+  senza contenitore lancia. Un ripiego le farebbe leggere lo schema di un altro tenant.
 - `BaseService.on(handle)` costruisce le tabelle **per quel contenitore**: Drizzle scrive il nome dello
   schema nell'SQL, quindi scegliere un contenitore è scegliere un oggetto, non mutare una connessione.
 - `applyPermissions(ctx, table)` restituisce una condizione che finisce in `extraWhere`, messa in AND
@@ -98,6 +98,6 @@ corrispondenza completa in `volcanic-backend/docs/MAGIC_QUERY_V5.md` §9.
 
 ## Maturità
 
-🟡 App di esempio ben strutturata, con suite segmentata (unit/e2e/demo) e **nessuna CI**. Verificata a
-runtime contro Postgres 16 reale: migrazioni, login, CRUD dei partner, Magic Query e cancellazione
-logica. Utile come scaffold e come prova della guida di migrazione, non come oracolo di ogni pattern.
+App di esempio con prove unit, e2e e su due tenant; la CI (`.github/workflows/ci.yml`) le esegue su
+Postgres 18 con pgvector. Le prove coprono migrazioni, login, email degli account, CRUD dei partner,
+Magic Query, cancellazione logica e MCP. Utile come scaffold e come prova della guida di migrazione, non come oracolo di ogni pattern.
