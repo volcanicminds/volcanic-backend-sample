@@ -44,7 +44,12 @@ Open `http://127.0.0.1:5051`, log in with that email and password and add a serv
 The images install the packages from the registry. As long as `package.json` takes
 `@volcanicminds/backend` and `@volcanicminds/tools` from the checkouts next door (`file:../`), those
 folders are outside what Docker sees and `npm ci` stops: put versions of the registry, or two `npm pack`
-archives copied into this folder, in `package.json` and in the lockfile first.
+archives copied into this folder, in `package.json` and in the lockfile first. With the archives:
+
+```zsh
+npm pack --pack-destination . ../volcanic-backend ../volcanic-tools
+npm install ./volcanicminds-backend-5.0.0.tgz ./volcanicminds-tools-5.0.0.tgz
+```
 
 ```zsh
 # dev (hot reload through tsx watch; the source is a volume, and `.env` is in it)

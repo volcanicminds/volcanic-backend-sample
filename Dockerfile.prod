@@ -7,8 +7,9 @@ WORKDIR /usr/src/app
 RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ \
     && rm -rf /var/lib/apt/lists/*
 
-# `scripts` before the install: `postinstall` runs one of them.
-COPY package*.json ./
+# `scripts` before the install: `postinstall` runs one of them. The archives are those of `npm pack`,
+# when package.json takes a package from one; with none in the folder the pattern copies nothing.
+COPY package*.json *.tgz ./
 COPY scripts ./scripts
 RUN npm ci --no-audit
 
