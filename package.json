@@ -41,9 +41,12 @@
     "axios": "^1.14.0",
     "bcrypt": "^6.0.0",
     "drizzle-orm": "^0.45.2",
+    "nodemailer": "^10.6.0",
     "object-sizeof": "^2.6.5",
+    "otpauth": "^9.4.1",
     "pg": "^8.20.0",
     "pluralize": "^8.0.0",
+    "qrcode": "^1.5.4",
     "zod": "^4.6.5"
   },
   "devDependencies": {
@@ -52,7 +55,7 @@
     "@eslint/js": "^10.0.1",
     "@modelcontextprotocol/client": "^2.3.0",
     "@types/mocha": "^10.0.10",
-    "@types/node": "^24.12.0",
+    "@types/node": "^26.6.12",
     "@types/pg": "^8.11.10",
     "cross-env": "^10.1.0",
     "drizzle-kit": "^0.31.10",
